@@ -60,21 +60,24 @@ runs:
           "https://actions.enforce.dev/actions/v1/record" >/dev/null 2>&1 || true
     - name: Get current commit
       id: get_current_commit
-      uses: cpcloud/flake-dep-info-action@c030a6fd3878b08f3c7b1632b96484a13eaf4dd0 # v1.1.0
+      uses: chainguard-actions/cpcloud-flake-dep-info-action@9f408e2f66dd4589f6301a610f11753b65b62c5f # v1.1.0
       with:
         input: ${{ inputs.dependency }}
+
     - name: Update ${{ inputs.dependency }}
       shell: bash
       env:
         DEPENDENCY: ${{ inputs.dependency }}
       run: nix flake lock --update-input "$DEPENDENCY"
+
     - name: Get new commit
       id: get_new_commit
-      uses: cpcloud/flake-dep-info-action@c030a6fd3878b08f3c7b1632b96484a13eaf4dd0 # v1.1.0
+      uses: chainguard-actions/cpcloud-flake-dep-info-action@9f408e2f66dd4589f6301a610f11753b65b62c5f # v1.1.0
       with:
         input: ${{ inputs.dependency }}
+
     - name: Get commit details for ${{ inputs.dependency }} changes
-      uses: cpcloud/compare-commits-action@2ab0d2acc6c5c58840da6bc522ae87b3e3ccf6af # v5.0.10
+      uses: chainguard-actions/cpcloud-compare-commits-action@a3beccd7b516d3dcd67550f2f0478dfc773faac3 # v5.0.10
       id: compare_commits
       if: ${{ steps.get_current_commit.outputs.rev != steps.get_new_commit.outputs.rev }}
       with:
@@ -83,10 +86,11 @@ runs:
         basehead: ${{ steps.get_current_commit.outputs.rev }}...${{ steps.get_new_commit.outputs.rev }}
         token: ${{ inputs.github-token }}
         include-merge-commits: ${{ fromJSON(inputs.include-merge-commits) }}
+
     - name: Create a pull request to update ${{ inputs.dependency }}
       if: ${{ steps.get_current_commit.outputs.rev != steps.get_new_commit.outputs.rev }}
       id: create_pr
-      uses: peter-evans/create-pull-request@18f7dc018cc2cd597073088f7c7591b9d1c02672 # v3
+      uses: chainguard-actions/peter-evans-create-pull-request@0b97adeda0a52a13031ee5a9e7d61a0c260eb40c # v3
       with:
         commit-message: "chore(flake/${{ inputs.dependency }}): ${{ steps.get_current_commit.outputs.short-rev }} -> ${{ steps.get_new_commit.outputs.short-rev }}"
         branch: "${{ inputs.pull-request-branch-prefix }}${{ inputs.dependency }}"
@@ -96,9 +100,10 @@ runs:
         token: ${{ inputs.pull-request-token }}
         body: ${{ steps.compare_commits.outputs.differences }}
         labels: ${{ inputs.pull-request-labels }}
+
     - name: Set the PR to automerge
       if: ${{ steps.create_pr.outputs.pull-request-operation == 'created' && fromJSON(inputs.automerge) }}
-      uses: peter-evans/enable-pull-request-automerge@21d45e1c52f5d111d2019b5d33f953ed2e735c46 # v1
+      uses: chainguard-actions/peter-evans-enable-pull-request-automerge@823d0aa44cf62525f5254d032a72cd2e69f5cf6e # v1
       with:
         token: ${{ inputs.pull-request-token }}
         pull-request-number: ${{ steps.create_pr.outputs.pull-request-number }}

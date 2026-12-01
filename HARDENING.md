@@ -16,28 +16,23 @@ Action **cpcloud--flake-update-action/v1.0.2** was hardened automatically. 3 fin
 
 ### script-injection (severity: high)
 
-Sub-rule (a): The `run:` block directly interpolates the attacker-controlled expression `${{ inputs.dependency }}` into a shell command string. The command `nix flake lock --update-input ${{ inputs.dependency }}` substitutes the input value before the shell ever sees it, enabling arbitrary command injection. An attacker who controls the `dependency` input can inject shell metacharacters (e.g. `;`, `|`, `$(...)`) to execute arbitrary commands. Fix: move the value into an env var and quote it — e.g. `env: DEPENDENCY: ${{ inputs.dependency }}` then `run: nix flake lock --update-input "$DEPENDENCY"`.
+Rule (a): the 'Update ${{ inputs.dependency }}' step puts an input expression straight into the shell command: `run: nix flake lock --update-input ${{ inputs.dependency }}`. The input value goes into the script before bash runs, so shell metacharacters in it would run as commands. Fix: pass the input through env (e.g. DEPENDENCY: ${{ inputs.dependency }}) and use it double-quoted: `nix flake lock --update-input "$DEPENDENCY"`.
+
+Locations:
+
+- `action.yml:52`
+
+### unpinned-uses (severity: high)
+
+These composite steps reference actions by tag instead of a full 40-character commit SHA: `uses: cpcloud/flake-dep-info-action@v1.1.0` (lines 46 and 56), `uses: cpcloud/compare-commits-action@v5.0.10` (line 61), `uses: peter-evans/create-pull-request@v3` (line 74), `uses: peter-evans/enable-pull-request-automerge@v1` (line 87).
 
 Locations:
 
 - `action.yml:46`
-
-### unpinned-uses (severity: high)
-
-All five `uses:` references in action.yml are pinned to mutable version tags rather than immutable 40-character commit SHAs. If any of these upstream repositories is compromised or a tag is moved, malicious code could be injected into this action's execution. Failing references:
-- `cpcloud/flake-dep-info-action@v1.1.0` (lines 42 and 51)
-- `cpcloud/compare-commits-action@v5.0.10` (line 55)
-- `peter-evans/create-pull-request@v3` (line 66)
-- `peter-evans/enable-pull-request-automerge@v1` (line 80)
-Each should be replaced with the full 40-character SHA digest of the intended commit, e.g. `uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4`.
-
-Locations:
-
-- `action.yml:42`
-- `action.yml:51`
-- `action.yml:55`
-- `action.yml:66`
-- `action.yml:80`
+- `action.yml:56`
+- `action.yml:61`
+- `action.yml:74`
+- `action.yml:87`
 
 ### static-inline-injection (severity: high)
 
@@ -55,5 +50,5 @@ Locations:
 
 **Notes:**
 
-Fixed all three findings in action.yml: (1) Script injection on line 46 — moved `${{ inputs.dependency }}` into an `env:` block as `DEPENDENCY` and referenced it as `"$DEPENDENCY"` in the shell command, eliminating direct expression interpolation in the run block. (2) Static-inline-injection on line 53 was the same issue, resolved by the same fix. (3) All five unpinned `uses:` references were pinned to their full 40-character commit SHAs: cpcloud/flake-dep-info-action@v1.1.0 → c030a6fd3878b08f3c7b1632b96484a13eaf4dd0, cpcloud/compare-commits-action@v5.0.10 → 2ab0d2acc6c5c58840da6bc522ae87b3e3ccf6af, peter-evans/create-pull-request@v3 → 18f7dc018cc2cd597073088f7c7591b9d1c02672, peter-evans/enable-pull-request-automerge@v1 → 21d45e1c52f5d111d2019b5d33f953ed2e735c46. Original tags are preserved as inline comments.
+I moved inputs.dependency out of the shell command in the 'Update' step. It now goes in through the step's env: block as DEPENDENCY, and the command uses it double-quoted: nix flake lock --update-input "$DEPENDENCY". I also pinned all five uses: references to full commit SHAs found with lookup_action_sha, keeping the original tag as a comment: flake-dep-info-action v1.1.0 (both places), compare-commits-action v5.0.10, create-pull-request v3 and enable-pull-request-automerge v1. Nothing has been run or tested.
 
