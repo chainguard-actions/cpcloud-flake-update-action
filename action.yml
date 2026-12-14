@@ -63,16 +63,19 @@ runs:
       uses: chainguard-actions/cpcloud-flake-dep-info-action@57d5ff739eb77ae9896e759c3a93c34aca998d89 # v2.0.10
       with:
         input: ${{ inputs.dependency }}
+
     - name: Update ${{ inputs.dependency }}
       shell: bash
       env:
         DEPENDENCY: ${{ inputs.dependency }}
       run: nix flake lock --update-input "$DEPENDENCY"
+
     - name: Get new commit
       id: get_new_commit
       uses: chainguard-actions/cpcloud-flake-dep-info-action@57d5ff739eb77ae9896e759c3a93c34aca998d89 # v2.0.10
       with:
         input: ${{ inputs.dependency }}
+
     - name: Get commit details for ${{ inputs.dependency }} changes
       uses: chainguard-actions/cpcloud-compare-commits-action@fb42783a7db1ef755c08bd3c70e41f70dd3472d1 # v5.0.27
       id: compare_commits
@@ -83,6 +86,7 @@ runs:
         basehead: ${{ steps.get_current_commit.outputs.rev }}...${{ steps.get_new_commit.outputs.rev }}
         token: ${{ inputs.github-token }}
         include-merge-commits: ${{ fromJSON(inputs.include-merge-commits) }}
+
     - name: Create a pull request to update ${{ inputs.dependency }}
       if: ${{ steps.get_current_commit.outputs.rev != steps.get_new_commit.outputs.rev }}
       id: create_pr
@@ -96,6 +100,7 @@ runs:
         token: ${{ inputs.pull-request-token }}
         body: ${{ steps.compare_commits.outputs.differences }}
         labels: ${{ inputs.pull-request-labels }}
+
     - name: Set the PR to automerge
       if: ${{ steps.create_pr.outputs.pull-request-operation == 'created' && fromJSON(inputs.automerge) }}
       uses: chainguard-actions/peter-evans-enable-pull-request-automerge@a5b513f2cde28cc21b33fd42484397118b2a22e3 # v1
